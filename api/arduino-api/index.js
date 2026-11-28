@@ -5,7 +5,7 @@ const path = require('path');
 const axios = require('axios');
 
 const app = express();
-const porta = 3000;
+const porta = Number(process.env.PORT) || 3000;
 
 // Habilitar CORS para permitir requisições do navegador
 app.use((req, res, next) => {
@@ -14,8 +14,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Servir arquivos estáticos da pasta atual 
-app.use(express.static(__dirname));
+app.use('/assets', express.static(path.join(__dirname, 'assets')));
 
 let dadosSensores = {
   temperatura: 'Dados não disponíveis',
@@ -26,14 +25,56 @@ let dadosSensores = {
 let modoDesenvolvimento = true; // Mude para true se não tiver Arduino conectado
 
 // Função para gerar dados simulados do BME280
+function gerarVariacaoNormal() {
+  const primeiroAleatorio = 1 - Math.random();
+  const segundoAleatorio = 1 - Math.random();
+  return Math.sqrt(-2 * Math.log(primeiroAleatorio)) * Math.cos(2 * Math.PI * segundoAleatorio);
+}
+
+function gerarLeituraSimulada(estado, ruidoAmbiente, variacaoRapida, minimo, maximo) {
+  const retornoAoBase = (estado.valorBase - estado.valor) * estado.retorno;
+  const variacaoAmbiente = gerarVariacaoNormal() * ruidoAmbiente;
+  estado.valor = Math.min(
+    maximo,
+    Math.max(minimo, estado.valor + retornoAoBase + variacaoAmbiente)
+  );
+  const variacaoSensor = gerarVariacaoNormal() * estado.ruidoSensor;
+  const leitura = Math.min(maximo, Math.max(minimo, estado.valor + variacaoSensor + variacaoRapida));
+  return leitura.toFixed(2);
+}
+
+const estadoSimulado = {
+  temperatura: { valor: 25, valorBase: 25, retorno: 0.03, ruidoSensor: 0.02 },
+  umidade: { valor: 50, valorBase: 50, retorno: 0.02, ruidoSensor: 0.12 },
+  pressao: { valor: 1000, valorBase: 1000, retorno: 0.01, ruidoSensor: 0.04 }
+};
+
 function gerarDadosSimulados() {
   setInterval(() => {
-    dadosSensores.temperatura = (Math.random() * 10 + 20).toFixed(2);
-    dadosSensores.umidade = (Math.random() * 20 + 40).toFixed(2);
-    dadosSensores.pressao = (Math.random() * 100 + 950).toFixed(2); // Pressão entre 950-1050 hPa
+    const perturbacao = Math.random() < 0.008
+      ? (Math.random() < 0.5 ? -1 : 1)
+      : 0;
+    const variacaoRapidaTemperatura = perturbacao * 0.25;
+    const variacaoRapidaUmidade = -perturbacao * 0.8;
+
+    dadosSensores.temperatura = gerarLeituraSimulada(
+      estadoSimulado.temperatura, 0.025, variacaoRapidaTemperatura, 20, 30
+    );
+    dadosSensores.umidade = gerarLeituraSimulada(
+      estadoSimulado.umidade, 0.06, variacaoRapidaUmidade, 40, 60
+    );
+    dadosSensores.pressao = gerarLeituraSimulada(
+      estadoSimulado.pressao, 0.02, 0, 950, 1050
+    );
     console.log('Dados simulados do BME280 gerados:', dadosSensores);
   }, 2000);
 }
+
+const conexaoDemonstracao = {
+  dispositivo: 'CIDA-1',
+  apelido: 'CASA',
+  ipDemonstracao: `192.168.1.${Math.floor(Math.random() * 254) + 1}`
+};
 
 // Modo desenvolvimento: Gera dados de sensores simulados
 if (modoDesenvolvimento) {
@@ -147,6 +188,18 @@ if (modoDesenvolvimento) {
 // Servir a página HTML quando acessar a raiz
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get('/dashboard.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'dashboard.html'));
+});
+
+app.get('/api/connection', (req, res) => {
+  res.json({
+    ...conexaoDemonstracao,
+    status: 'simulado',
+    tunel: 'Cloudflare Quick Tunnel; inicie com npm.cmd run tunnel'
+  });
 });
 
 // Endpoint para obter todos os dados dos sensores

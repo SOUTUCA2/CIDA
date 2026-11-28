@@ -4,7 +4,8 @@
   "description": "Node.js API to read temperature data from Arduino via serial port",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "tunnel": "cloudflared tunnel --url http://localhost:3000"
   },
   "dependencies": {
     "@serialport/parser-readline": "^13.0.0",

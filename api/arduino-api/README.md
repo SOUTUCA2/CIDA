@@ -42,12 +42,28 @@ Este projeto exibe dados de temperatura de um sensor BMP280 conectado ao Arduino
 2. **Acessar a interface web:**
    - Abra o navegador em `http://localhost:3000`
 
+## Acesso externo para demonstração
+
+O projeto inclui um comando para criar um Cloudflare Quick Tunnel temporário. Instale o `cloudflared`. No PowerShell, inicie o servidor em um terminal:
+
+```bash
+npm.cmd start
+```
+
+Em outro terminal aberto nesta pasta, execute:
+
+```bash
+npm.cmd run tunnel
+```
+
+O endereço público temporário será exibido no terminal do `cloudflared`; mantenha os dois terminais abertos. O dashboard identifica o dispositivo e o IP como demonstração; o IP exibido é fictício e não representa uma conexão física. Não publique dados sensíveis pelo túnel.
+
 ## Modo de Desenvolvimento
 
 Para testar sem Arduino conectado:
 1. Em `index.js`, mude `modoDesenvolvimento` para `true`
 2. Inicie o servidor normalmente
-3. O sistema gerará dados de temperatura simulados
+3. O sistema gerará leituras suavizadas, com ruído pequeno e picos rápidos raros. Os valores são ilustrativos e não calibrados com um sensor real.
 
 ## Funcionamento
 
